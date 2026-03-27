@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shopflow — Client Portal</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#fafaf8;--surface:#ffffff;--surface2:#f4f3ef;--surface3:#eceae4;
+  --text:#1c1b18;--text2:#5a5850;--text3:#9b9890;
+  --border:rgba(28,27,24,0.08);--border2:rgba(28,27,24,0.14);
+  --green:#1a8f68;--green-bg:#eaf6f1;--green-dark:#0f6049;
+  --amber:#c47c1a;--amber-bg:#fdf3e3;--red:#b83232;--red-bg:#fdf0f0;
+  --blue:#1a6fa8;--blue-bg:#e8f3fb;
+  --radius:8px;--radius-lg:14px;
+  --shadow:0 1px 3px rgba(0,0,0,0.06),0 1px 2px rgba(0,0,0,0.04);
+  --shadow-lg:0 8px 40px rgba(0,0,0,0.12);
+}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;line-height:1.5;}
+
+.login-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2rem;}
+.login-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:2.5rem;width:100%;max-width:420px;box-shadow:var(--shadow-lg);}
+.login-logo{font-size:22px;font-weight:500;letter-spacing:-0.5px;margin-bottom:0.5rem;}
+.login-logo em{color:var(--green);font-style:normal;}
+.login-sub{font-size:13px;color:var(--text2);margin-bottom:2rem;}
+.login-label{font-size:12px;font-weight:500;color:var(--text2);display:block;margin-bottom:5px;}
+.login-input{width:100%;font-size:14px;font-family:'DM Sans',sans-serif;padding:10px 12px;border:1px solid var(--border2);border-radius:var(--radius);background:var(--surface);color:var(--text);outline:none;transition:border-color 0.15s;margin-bottom:14px;}
+.login-input:focus{border-color:var(--green);}
+.login-btn{width:100%;font-size:14px;font-family:'DM Sans',sans-serif;font-weight:500;padding:11px;border:none;border-radius:var(--radius);background:var(--green);color:white;cursor:pointer;transition:background 0.15s;}
+.login-btn:hover{background:var(--green-dark);}
+.login-btn:disabled{opacity:0.5;cursor:not-allowed;}
+.login-error{font-size:12px;color:var(--red);margin-top:10px;text-align:center;min-height:18px;}
+.login-forgot{font-size:12px;color:var(--text3);text-align:center;margin-top:12px;cursor:pointer;}
+.login-forgot:hover{color:var(--green);}
+
+.app{display:none;min-height:100vh;}
+.app.visible{display:block;}
+
+.topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:0 2rem;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:40;}
+.topbar-logo{font-size:17px;font-weight:500;letter-spacing:-0.4px;}
+.topbar-logo em{color:var(--green);font-style:normal;}
+.topbar-right{display:flex;align-items:center;gap:12px;}
+.client-chip{font-size:12px;font-family:'DM Mono',monospace;background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:3px 12px;color:var(--text2);}
+.logout-btn{font-size:12px;color:var(--text3);background:none;border:none;cursor:pointer;padding:4px 8px;border-radius:var(--radius);}
+.logout-btn:hover{color:var(--red);}
+.save-status{font-size:12px;color:var(--green);opacity:0;transition:opacity 0.3s;display:flex;align-items:center;gap:5px;}
+.save-status.show{opacity:1;}
+
+.main{max-width:1100px;margin:0 auto;padding:2rem;}
+.nav{display:flex;gap:2px;margin-bottom:1.5rem;background:var(--surface2);border-radius:var(--radius);padding:3px;width:fit-content;}
+.nav-tab{font-size:13px;font-weight:500;padding:7px 18px;cursor:pointer;color:var(--text3);border-radius:6px;border:none;background:transparent;transition:all 0.15s;font-family:'DM Sans',sans-serif;display:flex;align-items:center;gap:6px;}
+.nav-tab.active{background:var(--surface);color:var(--text);box-shadow:var(--shadow);}
+.nav-tab:hover:not(.active){color:var(--text2);}
+.tab-panel{display:none;}
+.tab-panel.active{display:block;}
+
+.overview-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:1.5rem;}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.25rem 1.4rem;box-shadow:var(--shadow);}
+.stat-label{font-size:11px;font-family:'DM Mono',monospace;color:var(--text3);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;}
+.stat-value{font-size:28px;font-weight:300;color:var(--text);letter-spacing:-1px;}
+.stat-sub{font-size:11px;color:var(--text3);margin-top:4px;}
+
+.bot-status-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.25rem 1.4rem;box-shadow:var(--shadow);margin-bottom:1.5rem;}
+.bot-status-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;}
+.bot-status-title{font-size:13px;font-weight:500;}
+.status-badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;padding:4px 12px;border-radius:20px;}
+.status-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.status-live{background:var(--green-bg);color:var(--green-dark);}
+.status-live .status-dot{background:var(--green);box-shadow:0 0 6px var(--green);}
+.status-down{background:var(--red-bg);color:var(--red);}
+.status-down .status-dot{background:var(--red);}
+.status-checking{background:var(--surface2);color:var(--text3);}
+.status-checking .status-dot{background:var(--text3);}
+.bot-details{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:1rem;}
+.bot-detail-label{font-size:11px;color:var(--text3);margin-bottom:3px;}
+.bot-detail-value{font-size:13px;font-weight:500;color:var(--text);font-family:'DM Mono',monospace;}
+.recheck-btn{font-size:12px;padding:5px 14px;border:1px solid var(--border2);border-radius:var(--radius);background:transparent;color:var(--text2);cursor:pointer;}
+.recheck-btn:hover{background:var(--surface2);}
+
+.toolbar{display:flex;align-items:center;gap:10px;margin-bottom:1rem;flex-wrap:wrap;}
+.search-wrap{position:relative;flex:1;min-width:200px;max-width:300px;}
+.search-icon{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text3);pointer-events:none;}
+.search-input{width:100%;font-size:13px;font-family:'DM Sans',sans-serif;padding:8px 12px 8px 34px;border:1px solid var(--border2);border-radius:var(--radius);background:var(--surface);color:var(--text);outline:none;}
+.search-input:focus{border-color:var(--green);}
+.filter-select{font-size:13px;font-family:'DM Sans',sans-serif;padding:8px 12px;border:1px solid var(--border2);border-radius:var(--radius);background:var(--surface);color:var(--text2);outline:none;cursor:pointer;}
+.btn-primary{font-size:13px;font-family:'DM Sans',sans-serif;font-weight:500;padding:8px 18px;border:none;border-radius:var(--radius);background:var(--green);color:white;cursor:pointer;white-space:nowrap;}
+.btn-primary:hover{background:var(--green-dark);}
+.btn-ghost{font-size:13px;font-family:'DM Sans',sans-serif;padding:8px 14px;border:1px solid var(--border2);border-radius:var(--radius);background:var(--surface);color:var(--text2);cursor:pointer;}
+.btn-ghost:hover{background:var(--surface2);}
+
+.table-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;box-shadow:var(--shadow);}
+.table-head{display:grid;grid-template-columns:2.2fr 110px 72px 72px 72px 88px 80px;gap:8px;padding:10px 18px;background:var(--surface2);border-bottom:1px solid var(--border);}
+.col-h{font-size:11px;font-weight:500;color:var(--text3);text-transform:uppercase;letter-spacing:0.6px;font-family:'DM Mono',monospace;}
+.product-row{display:grid;grid-template-columns:2.2fr 110px 72px 72px 72px 88px 80px;gap:8px;padding:12px 18px;border-bottom:1px solid var(--border);align-items:center;cursor:pointer;transition:background 0.1s;}
+.product-row:last-child{border-bottom:none;}
+.product-row:hover{background:var(--bg);}
+.p-name{font-size:13px;font-weight:500;color:var(--text);}
+.p-handle{font-size:11px;color:var(--text3);font-family:'DM Mono',monospace;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px;}
+.p-price{font-size:13px;color:var(--text2);font-family:'DM Mono',monospace;}
+.pill{display:inline-flex;align-items:center;font-size:11px;font-weight:500;padding:3px 9px;border-radius:20px;white-space:nowrap;}
+.pill-sale{background:var(--amber-bg);color:var(--amber);}
+.pill-best{background:var(--green-bg);color:var(--green-dark);}
+.pill-active{background:var(--surface2);color:var(--text3);border:1px solid var(--border);}
+.btn-edit{font-size:11px;font-family:'DM Sans',sans-serif;padding:5px 12px;border:1px solid var(--border2);border-radius:var(--radius);background:transparent;color:var(--text2);cursor:pointer;}
+.btn-edit:hover{background:var(--surface2);}
+
+.deals-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.deal-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;box-shadow:var(--shadow);transition:opacity 0.2s;}
+.deal-card.inactive{opacity:0.4;}
+.deal-card.active-deal{border-color:rgba(26,143,104,0.3);}
+.deal-name{font-size:14px;font-weight:500;margin-bottom:6px;}
+.deal-desc{font-size:13px;color:var(--text2);line-height:1.6;margin-bottom:12px;}
+.deal-footer{display:flex;align-items:center;justify-content:space-between;}
+.deal-cta-tag{font-size:11px;color:var(--text3);background:var(--surface2);padding:3px 10px;border-radius:20px;}
+.deal-actions{display:flex;align-items:center;gap:8px;}
+.toggle-btn{width:36px;height:20px;border-radius:10px;border:none;cursor:pointer;position:relative;transition:background 0.2s;flex-shrink:0;}
+.toggle-btn.on{background:var(--green);}
+.toggle-btn.off{background:var(--surface3);}
+.toggle-btn::after{content:'';position:absolute;width:14px;height:14px;border-radius:50%;background:white;top:3px;transition:left 0.2s;box-shadow:0 1px 3px rgba(0,0,0,0.2);}
+.toggle-btn.on::after{left:19px;}
+.toggle-btn.off::after{left:3px;}
+
+.analytics-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;}
+.analytics-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.25rem 1.4rem;box-shadow:var(--shadow);}
+.billing-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.5rem;box-shadow:var(--shadow);margin-bottom:1rem;}
+.billing-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);font-size:13px;}
+.billing-row:last-child{border-bottom:none;}
+.billing-key{color:var(--text2);}
+.billing-val{font-weight:500;color:var(--text);font-family:'DM Mono',monospace;}
+.billing-val.green{color:var(--green);}
+.billing-val.amber{color:var(--amber);}
+.plan-badge{font-size:12px;font-weight:500;padding:4px 12px;border-radius:20px;}
+.plan-pilot{background:var(--amber-bg);color:var(--amber);}
+.plan-active{background:var(--blue-bg);color:var(--blue);}
+
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:100;align-items:center;justify-content:center;padding:1rem;backdrop-filter:blur(2px);}
+.overlay.open{display:flex;}
+.modal{background:var(--surface);border-radius:var(--radius-lg);width:580px;max-width:100%;max-height:88vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,0.15);animation:slideUp 0.18s ease;}
+@keyframes slideUp{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+.modal-header{padding:18px 22px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--surface);z-index:2;}
+.modal-title{font-size:15px;font-weight:500;}
+.modal-subtitle{font-size:11px;color:var(--text3);margin-top:2px;font-family:'DM Mono',monospace;}
+.modal-close{font-size:22px;color:var(--text3);cursor:pointer;background:none;border:none;}
+.modal-close:hover{color:var(--text);}
+.modal-body{padding:20px 22px;}
+.form-section{margin-bottom:20px;}
+.form-section-title{font-size:11px;font-weight:500;color:var(--text3);text-transform:uppercase;letter-spacing:0.6px;font-family:'DM Mono',monospace;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border);}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.form-full{grid-column:1/-1;}
+.form-group{display:flex;flex-direction:column;gap:5px;}
+.form-label{font-size:12px;font-weight:500;color:var(--text2);}
+.form-hint{font-size:11px;color:var(--text3);font-weight:400;}
+.form-input,.form-select,.form-textarea{font-size:13px;font-family:'DM Sans',sans-serif;padding:8px 11px;border:1px solid var(--border2);border-radius:var(--radius);background:var(--surface);color:var(--text);outline:none;width:100%;}
+.form-input:focus,.form-select:focus,.form-textarea:focus{border-color:var(--green);}
+.form-textarea{min-height:72px;resize:vertical;}
+.price-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}
+.price-group{display:flex;flex-direction:column;gap:4px;}
+.price-label{font-size:11px;color:var(--text3);font-family:'DM Mono',monospace;}
+.checkboxes{display:flex;gap:20px;}
+.check-label{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--text2);cursor:pointer;}
+.check-label input[type=checkbox]{width:15px;height:15px;accent-color:var(--green);cursor:pointer;}
+.modal-footer{padding:14px 22px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:10px;}
+.btn-danger{font-size:13px;font-family:'DM Sans',sans-serif;padding:8px 14px;border:1px solid rgba(184,50,50,0.3);border-radius:var(--radius);background:transparent;color:var(--red);cursor:pointer;}
+.btn-danger:hover{background:var(--red-bg);}
+.footer-actions{display:flex;gap:8px;}
+.btn-save{font-size:13px;font-family:'DM Sans',sans-serif;font-weight:500;padding:8px 22px;border:none;border-radius:var(--radius);background:var(--green);color:white;cursor:pointer;}
+.btn-save:hover{background:var(--green-dark);}
+.btn-save:disabled{opacity:0.5;cursor:not-allowed;}
+
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(8px);background:var(--text);color:white;font-size:13px;padding:10px 20px;border-radius:var(--radius);z-index:999;opacity:0;transition:opacity 0.2s,transform 0.2s;pointer-events:none;white-space:nowrap;}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+.toast.success{background:var(--green-dark);}
+.toast.error{background:var(--red);}
+.loading-row{padding:3rem;text-align:center;color:var(--text3);font-size:13px;}
+.spinner{display:inline-block;width:18px;height:18px;border:2px solid var(--border2);border-top-color:var(--green);border-radius:50%;animation:spin 0.65s linear infinite;vertical-align:middle;margin-right:8px;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.count-badge{display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-family:'DM Mono',monospace;background:var(--surface2);color:var(--text3);border-radius:10px;padding:1px 7px;margin-left:6px;}
+</style>
+</head>
+<body>
+
+<div class="login-screen" id="login-screen">
+  <div class="login-card">
+    <div class="login-logo">Shop<em>flow</em></div>
+    <div class="login-sub">Sign in to your client portal</div>
+    <label class="login-label">Email</label>
+    <input class="login-input" type="email" id="login-email" placeholder="you@yourbusiness.com" autocomplete="email" />
+    <label class="login-label">Password</label>
+    <input class="login-input" type="password" id="login-password" placeholder="••••••••" autocomplete="current-password"
+      onkeydown="if(event.key==='Enter')signIn()" />
+    <button class="login-btn" id="login-btn" onclick="signIn()">Sign in</button>
+    <div class="login-error" id="login-error"></div>
+    <div class="login-forgot" onclick="forgotPassword()">Forgot your password?</div>
+  </div>
+</div>
+
+<div class="app" id="app">
+  <div class="topbar">
+    <div class="topbar-logo">Shop<em>flow</em></div>
+    <div class="topbar-right">
+      <div class="save-status" id="save-status">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+        Saved
+      </div>
+      <div class="client-chip" id="client-chip">Loading...</div>
+      <button class="logout-btn" onclick="signOut()">Sign out</button>
+    </div>
+  </div>
+  <div class="main">
+    <div class="nav">
+      <button class="nav-tab active" onclick="switchTab(event,'overview')">Overview</button>
+      <button class="nav-tab" onclick="switchTab(event,'products')">Products <span class="count-badge" id="product-count">—</span></button>
+      <button class="nav-tab" onclick="switchTab(event,'deals')">Deals <span class="count-badge" id="deal-count">—</span></button>
+      <button class="nav-tab" onclick="switchTab(event,'analytics')">Analytics</button>
+      <button class="nav-tab" onclick="switchTab(event,'billing')">Billing</button>
+    </div>
+
+    <div class="tab-panel active" id="tab-overview">
+      <div class="overview-grid">
+        <div class="stat-card"><div class="stat-label">Conversations today</div><div class="stat-value" id="stat-convos">—</div><div class="stat-sub">across all sessions</div></div>
+        <div class="stat-card"><div class="stat-label">Product clicks today</div><div class="stat-value" id="stat-clicks">—</div><div class="stat-sub">checkout driven</div></div>
+        <div class="stat-card"><div class="stat-label">Active deals</div><div class="stat-value" id="stat-deals">—</div><div class="stat-sub">bot is promoting</div></div>
+      </div>
+      <div class="bot-status-card">
+        <div class="bot-status-header">
+          <div class="bot-status-title">Bot status</div>
+          <button class="recheck-btn" onclick="checkBotStatus()">Re-check</button>
+        </div>
+        <div id="bot-status-badge"><span class="status-badge status-checking"><span class="status-dot"></span>Checking...</span></div>
+        <div class="bot-details">
+          <div><div class="bot-detail-label">Bot name</div><div class="bot-detail-value" id="detail-botname">—</div></div>
+          <div><div class="bot-detail-label">Vertical</div><div class="bot-detail-value" id="detail-vertical">—</div></div>
+          <div><div class="bot-detail-label">Pilot ends</div><div class="bot-detail-value" id="detail-pilot">—</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-panel" id="tab-products">
+      <div class="toolbar">
+        <div class="search-wrap">
+          <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          <input class="search-input" type="text" id="search-input" placeholder="Search products..." oninput="filterProducts()" />
+        </div>
+        <select class="filter-select" id="col-filter" onchange="filterProducts()">
+          <option value="">All collections</option>
+          <option value="masculine">Masculine</option><option value="feminine">Feminine</option><option value="unisex">Unisex</option>
+          <option value="injectables">Injectables</option><option value="facials">Facials</option><option value="lasers">Lasers</option><option value="wellness">Wellness</option>
+        </select>
+        <button class="btn-primary" onclick="openProductModal(null)">+ Add product</button>
+      </div>
+      <div class="table-card">
+        <div class="table-head">
+          <div class="col-h">Product</div><div class="col-h">Collection</div>
+          <div class="col-h">50ml</div><div class="col-h">100ml</div><div class="col-h">Pocket</div>
+          <div class="col-h">Status</div><div></div>
+        </div>
+        <div id="product-list"><div class="loading-row"><span class="spinner"></span>Loading...</div></div>
+      </div>
+    </div>
+
+    <div class="tab-panel" id="tab-deals">
+      <div class="toolbar">
+        <div style="font-size:13px;color:var(--text2);flex:1">Toggle deals on/off — your bot updates within 5 minutes.</div>
+        <button class="btn-primary" onclick="openDealModal(null)">+ Add deal</button>
+      </div>
+      <div class="deals-grid" id="deals-grid"><div class="loading-row" style="grid-column:1/-1"><span class="spinner"></span>Loading...</div></div>
+    </div>
+
+    <div class="tab-panel" id="tab-analytics">
+      <div class="analytics-grid" id="analytics-content">
+        <div class="loading-row" style="grid-column:1/-1"><span class="spinner"></span>Loading analytics...</div>
+      </div>
+    </div>
+
+    <div class="tab-panel" id="tab-billing">
+      <div class="billing-card" id="billing-content">
+        <div class="loading-row"><span class="spinner"></span>Loading...</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Product modal -->
+<div class="overlay" id="product-overlay" onclick="overlayClick(event,'product-overlay')">
+  <div class="modal">
+    <div class="modal-header">
+      <div><div class="modal-title" id="pm-title">Edit product</div><div class="modal-subtitle" id="pm-handle"></div></div>
+      <button class="modal-close" onclick="closeModal('product-overlay')">x</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-section">
+        <div class="form-section-title">Basic info</div>
+        <div class="form-grid">
+          <div class="form-group form-full"><label class="form-label">Product name</label><input class="form-input" id="f-name" /></div>
+          <div class="form-group"><label class="form-label">Collection</label>
+            <select class="form-select" id="f-collection">
+              <option value="masculine">Masculine</option><option value="feminine">Feminine</option><option value="unisex">Unisex</option>
+              <option value="injectables">Injectables</option><option value="facials">Facials</option><option value="lasers">Lasers</option><option value="wellness">Wellness</option>
+            </select>
+          </div>
+          <div class="form-group"><label class="form-label">Strength</label>
+            <select class="form-select" id="f-strength"><option value="light">Light</option><option value="moderate">Moderate</option><option value="bold">Bold</option></select>
+          </div>
+          <div class="form-group form-full"><label class="form-label">Description</label><textarea class="form-textarea" id="f-description"></textarea></div>
+        </div>
+      </div>
+      <div class="form-section">
+        <div class="form-section-title">Pricing — leave blank if unavailable</div>
+        <div class="price-grid">
+          <div class="price-group"><div class="price-label">30ml</div><input class="form-input" id="f-p30" type="number" step="0.5" placeholder="—" /></div>
+          <div class="price-group"><div class="price-label">50ml</div><input class="form-input" id="f-p50" type="number" step="0.5" placeholder="—" /></div>
+          <div class="price-group"><div class="price-label">100ml</div><input class="form-input" id="f-p100" type="number" step="0.5" placeholder="—" /></div>
+          <div class="price-group"><div class="price-label">Pocket</div><input class="form-input" id="f-pp" type="number" step="0.5" placeholder="—" /></div>
+        </div>
+      </div>
+      <div class="form-section">
+        <div class="form-section-title">Details</div>
+        <div class="form-grid">
+          <div class="form-group form-full"><label class="form-label">Scent profile / concerns <span class="form-hint">(comma-separated)</span></label><input class="form-input" id="f-scent" /></div>
+          <div class="form-group form-full"><label class="form-label">Occasions <span class="form-hint">(comma-separated)</span></label><input class="form-input" id="f-occasions" /></div>
+          <div class="form-group"><label class="form-label">Top notes / downtime</label><input class="form-input" id="f-top" /></div>
+          <div class="form-group"><label class="form-label">Heart notes / results</label><input class="form-input" id="f-heart" /></div>
+          <div class="form-group form-full"><label class="form-label">Base notes / duration</label><input class="form-input" id="f-base" /></div>
+          <div class="form-group"><label class="form-label">Tags</label><input class="form-input" id="f-tags" /></div>
+          <div class="form-group"><label class="form-label">Rating</label><input class="form-input" id="f-rating" type="number" min="0" max="5" step="0.1" /></div>
+        </div>
+      </div>
+      <div class="form-section">
+        <div class="form-section-title">Flags</div>
+        <div class="checkboxes">
+          <label class="check-label"><input type="checkbox" id="f-onsale" /> On sale</label>
+          <label class="check-label"><input type="checkbox" id="f-bestseller" /> Bestseller</label>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-danger" id="p-delete-btn" onclick="deleteProduct()" style="display:none">Delete</button>
+      <div class="footer-actions">
+        <button class="btn-ghost" onclick="closeModal('product-overlay')">Cancel</button>
+        <button class="btn-save" id="p-save-btn" onclick="saveProduct()">Save changes</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Deal modal -->
+<div class="overlay" id="deal-overlay" onclick="overlayClick(event,'deal-overlay')">
+  <div class="modal">
+    <div class="modal-header">
+      <div><div class="modal-title" id="dm-title">Edit deal</div><div class="modal-subtitle" id="dm-id"></div></div>
+      <button class="modal-close" onclick="closeModal('deal-overlay')">x</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group form-full"><label class="form-label">Deal name</label><input class="form-input" id="d-name" /></div>
+        <div class="form-group form-full"><label class="form-label">Description</label><textarea class="form-textarea" id="d-desc"></textarea></div>
+        <div class="form-group"><label class="form-label">Call to action</label><input class="form-input" id="d-cta" /></div>
+        <div class="form-group"><label class="form-label">Shop URL</label><input class="form-input" id="d-url" /></div>
+        <div class="form-group form-full"><label class="form-label">Internal notes</label><input class="form-input" id="d-notes" /></div>
+        <div class="form-group form-full"><label class="check-label"><input type="checkbox" id="d-active" /> Active — bot promotes this deal</label></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-danger" id="d-delete-btn" onclick="deleteDeal()" style="display:none">Delete</button>
+      <div class="footer-actions">
+        <button class="btn-ghost" onclick="closeModal('deal-overlay')">Cancel</button>
+        <button class="btn-save" id="d-save-btn" onclick="saveDeal()">Save changes</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPA_URL='https://pxbbmymmgszbxrfyktzk.supabase.co';
+const SUPA_KEY='sb_publishable_8x-ZkoE7MuIIbpEpa8CHWQ_g1yNU02U';
+const db=supabase.createClient(SUPA_URL,SUPA_KEY);
+let clientData=null,allProducts=[],allDeals=[],editProdId=null,editDealId=null;
+
+async function signIn(){
+  const btn=document.getElementById('login-btn');
+  const email=document.getElementById('login-email').value.trim();
+  const pass=document.getElementById('login-password').value;
+  const err=document.getElementById('login-error');
+  err.textContent='';err.style.color='var(--red)';
+  if(!email||!pass){err.textContent='Please enter your email and password.';return;}
+  btn.disabled=true;btn.textContent='Signing in...';
+  const {data,error}=await db.auth.signInWithPassword({email,password:pass});
+  btn.disabled=false;btn.textContent='Sign in';
+  if(error){err.textContent=error.message;return;}
+  await loadApp(data.user);
+}
+
+async function signOut(){
+  await db.auth.signOut();
+  document.getElementById('app').classList.remove('visible');
+  document.getElementById('login-screen').style.display='flex';
+  document.getElementById('login-password').value='';
+}
+
+async function forgotPassword(){
+  const email=document.getElementById('login-email').value.trim();
+  const err=document.getElementById('login-error');
+  if(!email){err.style.color='var(--red)';err.textContent='Enter your email first.';return;}
+  const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:window.location.href});
+  if(error){err.style.color='var(--red)';err.textContent=error.message;}
+  else{err.style.color='var(--green)';err.textContent='Password reset email sent! Check your inbox.';}
+}
+
+async function loadApp(user){
+  document.getElementById('login-screen').style.display='none';
+  document.getElementById('app').classList.add('visible');
+  const {data,error}=await db.from('clients').select('*').eq('user_id',user.id).single();
+  if(error||!data){showToast('No client account linked to this login.','error');return;}
+  clientData=data;
+  document.getElementById('client-chip').textContent=data.name;
+  document.getElementById('detail-botname').textContent=data.bot_name||'—';
+  document.getElementById('detail-vertical').textContent=data.vertical||'—';
+  document.getElementById('detail-pilot').textContent=data.pilot_end||'—';
+  await Promise.all([loadProducts(),loadDeals(),loadAnalytics()]);
+  checkBotStatus();
+}
+
+db.auth.getSession().then(({data:{session}})=>{if(session)loadApp(session.user);});
+db.auth.onAuthStateChange((event,session)=>{
+  if(event==='SIGNED_OUT'){document.getElementById('app').classList.remove('visible');document.getElementById('login-screen').style.display='flex';}
+});
+
+async function loadProducts(){
+  const {data}=await db.from('products').select('*').eq('client_id',clientData.id).order('name');
+  allProducts=data||[];
+  document.getElementById('product-count').textContent=allProducts.length;
+  renderProducts(allProducts);
+}
+async function loadDeals(){
+  const {data}=await db.from('deals').select('*').eq('client_id',clientData.id).order('created_at');
+  allDeals=data||[];
+  document.getElementById('deal-count').textContent=allDeals.length;
+  document.getElementById('stat-deals').textContent=allDeals.filter(d=>d.active).length;
+  renderDeals(allDeals);
+}
+async function loadAnalytics(){
+  const {data}=await db.from('analytics').select('*').eq('client_id',clientData.id).order('date',{ascending:false}).limit(30);
+  renderAnalytics(data||[]);
+}
+
+async function checkBotStatus(){
+  const badge=document.getElementById('bot-status-badge');
+  badge.innerHTML='<span class="status-badge status-checking"><span class="status-dot"></span>Checking...</span>';
+  const url=clientData?.website_url;
+  if(!url){badge.innerHTML='<span class="status-badge status-down"><span class="status-dot"></span>No proxy configured</span>';return;}
+  try{
+    const controller=new AbortController();
+    setTimeout(()=>controller.abort(),8000);
+    const res=await fetch(url.replace(/\/$/,'')+'/config',{signal:controller.signal});
+    badge.innerHTML=res.ok
+      ?'<span class="status-badge status-live"><span class="status-dot"></span>Live</span>'
+      :'<span class="status-badge status-down"><span class="status-dot"></span>Not responding</span>';
+  }catch{badge.innerHTML='<span class="status-badge status-down"><span class="status-dot"></span>Not responding</span>';}
+}
+
+function renderProducts(list){
+  const el=document.getElementById('product-list');
+  if(!list.length){el.innerHTML='<div class="loading-row" style="color:var(--text3)">No products found.</div>';return;}
+  const fmt=v=>v!=null?'$'+v:'<span style="color:var(--text3)">—</span>';
+  el.innerHTML=list.map(p=>{
+    const badge=p.on_sale?'<span class="pill pill-sale">On sale</span>':p.is_bestseller?'<span class="pill pill-best">Bestseller</span>':'<span class="pill pill-active">Active</span>';
+    return `<div class="product-row" onclick="openProductModal('${p.id}')">
+      <div><div class="p-name">${p.name}</div><div class="p-handle">${p.handle||''}</div></div>
+      <div style="font-size:12px;color:var(--text3);text-transform:capitalize">${p.collection||'—'}</div>
+      <div class="p-price">${fmt(p.price_50ml)}</div><div class="p-price">${fmt(p.price_100ml)}</div><div class="p-price">${fmt(p.price_pocket)}</div>
+      <div>${badge}</div>
+      <div><button class="btn-edit" onclick="event.stopPropagation();openProductModal('${p.id}')">Edit</button></div>
+    </div>`;
+  }).join('');
+}
+
+function filterProducts(){
+  const q=document.getElementById('search-input').value.toLowerCase();
+  const col=document.getElementById('col-filter').value;
+  renderProducts(allProducts.filter(p=>(!q||p.name.toLowerCase().includes(q)||(p.handle||'').includes(q))&&(!col||p.collection===col)));
+}
+
+function renderDeals(list){
+  const el=document.getElementById('deals-grid');
+  if(!list.length){el.innerHTML='<div style="grid-column:1/-1;padding:3rem;text-align:center;color:var(--text3);font-size:13px">No deals yet.</div>';return;}
+  el.innerHTML=list.map(d=>`
+    <div class="deal-card ${d.active?'active-deal':'inactive'}" id="dc-${d.id}">
+      <div class="deal-name">${d.name}</div>
+      <div class="deal-desc">${d.description||''}</div>
+      ${d.notes?`<div style="font-size:11px;color:var(--text3);font-family:'DM Mono',monospace;margin-bottom:12px;padding:6px 10px;background:var(--surface2);border-radius:6px">${d.notes}</div>`:''}
+      <div class="deal-footer">
+        <span class="deal-cta-tag">${d.cta||''}</span>
+        <div class="deal-actions">
+          <button class="btn-edit" onclick="openDealModal('${d.id}')">Edit</button>
+          <button class="toggle-btn ${d.active?'on':'off'}" id="tg-${d.id}" onclick="toggleDeal('${d.id}')"></button>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+function renderAnalytics(rows){
+  const el=document.getElementById('analytics-content');
+  const today=new Date().toISOString().split('T')[0];
+  const todayRow=rows.find(r=>r.date===today);
+  document.getElementById('stat-convos').textContent=todayRow?.conversations||0;
+  document.getElementById('stat-clicks').textContent=todayRow?.checkout_clicks||0;
+  if(!rows.length){el.innerHTML='<div style="grid-column:1/-1;padding:3rem;text-align:center;color:var(--text3);font-size:13px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg)">No analytics data yet. Data will appear here once your bot starts receiving conversations.</div>';return;}
+  const totalConvos=rows.reduce((s,r)=>s+(r.conversations||0),0);
+  const totalClicks=rows.reduce((s,r)=>s+(r.checkout_clicks||0),0);
+  el.innerHTML=`
+    <div class="stat-card"><div class="stat-label">Total conversations</div><div class="stat-value">${totalConvos}</div><div class="stat-sub">last 30 days</div></div>
+    <div class="stat-card"><div class="stat-label">Total product clicks</div><div class="stat-value">${totalClicks}</div><div class="stat-sub">last 30 days</div></div>
+    <div class="analytics-card" style="grid-column:1/-1">
+      <div class="stat-label" style="margin-bottom:12px">Recent activity</div>
+      ${rows.slice(0,7).map(r=>`<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;"><span style="color:var(--text2);font-family:'DM Mono',monospace">${r.date}</span><span>${r.conversations||0} convos &middot; ${r.checkout_clicks||0} clicks</span></div>`).join('')}
+    </div>`;
+}
+
+function renderBilling(){
+  if(!clientData)return;
+  const el=document.getElementById('billing-content');
+  const planClass=clientData.plan==='pilot'?'plan-pilot':'plan-active';
+  el.innerHTML=`
+    <div class="billing-row"><span class="billing-key">Business name</span><span class="billing-val">${clientData.name}</span></div>
+    <div class="billing-row"><span class="billing-key">Plan</span><span><span class="plan-badge ${planClass}">${clientData.plan||'pilot'}</span></span></div>
+    <div class="billing-row"><span class="billing-key">Monthly price</span><span class="billing-val ${clientData.plan_price?'green':''}">${clientData.plan_price?'$'+clientData.plan_price+'/mo':'Free pilot'}</span></div>
+    <div class="billing-row"><span class="billing-key">Pilot start</span><span class="billing-val">${clientData.pilot_start||'—'}</span></div>
+    <div class="billing-row"><span class="billing-key">Pilot end</span><span class="billing-val ${clientData.plan==='pilot'?'amber':''}">${clientData.pilot_end||'—'}</span></div>
+    <div class="billing-row"><span class="billing-key">Contact email</span><span class="billing-val">${clientData.contact_email||'—'}</span></div>
+    <div class="billing-row"><span style="font-size:12px;color:var(--text3)">To update billing, contact <a href="mailto:business@goshopflow.com" style="color:var(--green)">business@goshopflow.com</a></span></div>`;
+}
+
+function switchTab(e,tab){
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  e.currentTarget.classList.add('active');
+  document.getElementById('tab-'+tab).classList.add('active');
+  if(tab==='billing')renderBilling();
+}
+
+function openProductModal(id){
+  editProdId=id;const isNew=id===null;
+  document.getElementById('pm-title').textContent=isNew?'Add product':'Edit product';
+  document.getElementById('p-delete-btn').style.display=isNew?'none':'block';
+  document.getElementById('p-save-btn').textContent=isNew?'Add product':'Save changes';
+  if(isNew){
+    ['f-name','f-description','f-scent','f-occasions','f-top','f-heart','f-base','f-tags','f-p30','f-p50','f-p100','f-pp','f-rating'].forEach(k=>document.getElementById(k).value='');
+    document.getElementById('f-collection').value='masculine';document.getElementById('f-strength').value='moderate';
+    document.getElementById('f-onsale').checked=false;document.getElementById('f-bestseller').checked=false;
+    document.getElementById('pm-handle').textContent='new product';
+  }else{
+    const p=allProducts.find(x=>x.id===id);if(!p)return;
+    document.getElementById('pm-handle').textContent=p.handle||'';
+    document.getElementById('f-name').value=p.name||'';document.getElementById('f-collection').value=p.collection||'masculine';
+    document.getElementById('f-strength').value=p.strength||'moderate';document.getElementById('f-description').value=p.description||'';
+    document.getElementById('f-p30').value=p.price_30ml??'';document.getElementById('f-p50').value=p.price_50ml??'';
+    document.getElementById('f-p100').value=p.price_100ml??'';document.getElementById('f-pp').value=p.price_pocket??'';
+    document.getElementById('f-scent').value=p.scent_profile||'';document.getElementById('f-occasions').value=p.occasions||'';
+    document.getElementById('f-top').value=p.notes_top||'';document.getElementById('f-heart').value=p.notes_heart||'';
+    document.getElementById('f-base').value=p.notes_base||'';document.getElementById('f-tags').value=p.tags||'';
+    document.getElementById('f-rating').value=p.rating??'';
+    document.getElementById('f-onsale').checked=!!p.on_sale;document.getElementById('f-bestseller').checked=!!p.is_bestseller;
+  }
+  document.getElementById('product-overlay').classList.add('open');
+}
+
+async function saveProduct(){
+  const btn=document.getElementById('p-save-btn');btn.disabled=true;btn.textContent='Saving...';
+  const payload={
+    client_id:clientData.id,name:document.getElementById('f-name').value.trim(),
+    collection:document.getElementById('f-collection').value,strength:document.getElementById('f-strength').value,
+    description:document.getElementById('f-description').value.trim(),
+    price_30ml:parseFloat(document.getElementById('f-p30').value)||null,
+    price_50ml:parseFloat(document.getElementById('f-p50').value)||null,
+    price_100ml:parseFloat(document.getElementById('f-p100').value)||null,
+    price_pocket:parseFloat(document.getElementById('f-pp').value)||null,
+    scent_profile:document.getElementById('f-scent').value.trim(),occasions:document.getElementById('f-occasions').value.trim(),
+    notes_top:document.getElementById('f-top').value.trim(),notes_heart:document.getElementById('f-heart').value.trim(),
+    notes_base:document.getElementById('f-base').value.trim(),tags:document.getElementById('f-tags').value.trim(),
+    rating:parseFloat(document.getElementById('f-rating').value)||null,
+    on_sale:document.getElementById('f-onsale').checked,is_bestseller:document.getElementById('f-bestseller').checked,
+  };
+  let error;
+  if(editProdId){({error}=await db.from('products').update(payload).eq('id',editProdId));}
+  else{payload.handle=payload.name.toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,'');({error}=await db.from('products').insert(payload));}
+  btn.disabled=false;
+  if(error){showToast('Save failed: '+error.message,'error');btn.textContent='Save changes';return;}
+  closeModal('product-overlay');await loadProducts();showSaved();showToast(editProdId?'Product updated':'Product added','success');
+}
+
+async function deleteProduct(){
+  if(!editProdId||!confirm('Delete this product?'))return;
+  const{error}=await db.from('products').delete().eq('id',editProdId);
+  if(error){showToast('Delete failed','error');return;}
+  closeModal('product-overlay');await loadProducts();showToast('Product deleted','success');
+}
+
+function openDealModal(id){
+  editDealId=id;const isNew=id===null;
+  document.getElementById('dm-title').textContent=isNew?'Add deal':'Edit deal';
+  document.getElementById('d-delete-btn').style.display=isNew?'none':'block';
+  document.getElementById('d-save-btn').textContent=isNew?'Add deal':'Save changes';
+  if(isNew){
+    ['d-name','d-desc','d-cta','d-url','d-notes'].forEach(k=>document.getElementById(k).value='');
+    document.getElementById('d-active').checked=true;document.getElementById('dm-id').textContent='new deal';
+  }else{
+    const d=allDeals.find(x=>x.id===id);if(!d)return;
+    document.getElementById('dm-id').textContent=d.deal_id||'';document.getElementById('d-name').value=d.name||'';
+    document.getElementById('d-desc').value=d.description||'';document.getElementById('d-cta').value=d.cta||'';
+    document.getElementById('d-url').value=d.shop_url||'';document.getElementById('d-notes').value=d.notes||'';
+    document.getElementById('d-active').checked=!!d.active;
+  }
+  document.getElementById('deal-overlay').classList.add('open');
+}
+
+async function saveDeal(){
+  const btn=document.getElementById('d-save-btn');btn.disabled=true;btn.textContent='Saving...';
+  const payload={
+    client_id:clientData.id,name:document.getElementById('d-name').value.trim(),
+    description:document.getElementById('d-desc').value.trim(),cta:document.getElementById('d-cta').value.trim(),
+    shop_url:document.getElementById('d-url').value.trim(),notes:document.getElementById('d-notes').value.trim(),
+    active:document.getElementById('d-active').checked,
+  };
+  let error;
+  if(editDealId){({error}=await db.from('deals').update(payload).eq('id',editDealId));}
+  else{payload.deal_id=payload.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').substring(0,30);({error}=await db.from('deals').insert(payload));}
+  btn.disabled=false;
+  if(error){showToast('Save failed: '+error.message,'error');btn.textContent='Save changes';return;}
+  closeModal('deal-overlay');await loadDeals();showSaved();showToast(editDealId?'Deal updated':'Deal added','success');
+}
+
+async function deleteDeal(){
+  if(!editDealId||!confirm('Delete this deal?'))return;
+  const{error}=await db.from('deals').delete().eq('id',editDealId);
+  if(error){showToast('Delete failed','error');return;}
+  closeModal('deal-overlay');await loadDeals();showToast('Deal deleted','success');
+}
+
+async function toggleDeal(id){
+  const d=allDeals.find(x=>x.id===id);if(!d)return;
+  const next=!d.active;
+  const{error}=await db.from('deals').update({active:next}).eq('id',id);
+  if(error){showToast('Update failed','error');return;}
+  d.active=next;
+  document.getElementById('dc-'+id).classList.toggle('active-deal',next);
+  document.getElementById('dc-'+id).classList.toggle('inactive',!next);
+  document.getElementById('tg-'+id).className='toggle-btn '+(next?'on':'off');
+  showSaved();showToast(next?'Deal activated':'Deal paused','success');
+}
+
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+function overlayClick(e,id){if(e.target.id===id)closeModal(id);}
+let toastT;
+function showToast(msg,type=''){
+  const t=document.getElementById('toast');t.textContent=msg;
+  t.className='toast show'+(type?' '+type:'');
+  clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),3000);
+}
+function showSaved(){
+  const s=document.getElementById('save-status');s.classList.add('show');
+  setTimeout(()=>s.classList.remove('show'),2500);
+}
+</script>
+</body>
+</html>
